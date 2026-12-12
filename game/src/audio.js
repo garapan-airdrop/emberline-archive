@@ -1,54 +1,64 @@
-// Tiny WebAudio synth: page turns, ember crackles, wax-seal thumps. No audio files.
+// Emberline Archive — synthesized WebAudio: no audio files, no network.
+// A tiny plucked-string / bell synth for UI, cards, hits and rewards.
+
 let ctx = null;
-export let muted = false;
-export function toggleMute() { muted = !muted; return muted; }
+let muted = false;
+
+export function setMuted(v) { muted = v; }
+export function isMuted() { return muted; }
 
 function ac() {
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-  if (ctx.state === "suspended") ctx.resume();
+  if (!ctx) {
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+  }
+  if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
 
-function tone(freq, dur, type = "sine", gain = 0.12, slide = 0, delay = 0) {
+function tone(freq, { dur = .18, type = 'triangle', gain = .16, slide = 0, delay = 0 } = {}) {
   if (muted) return;
   const a = ac(); if (!a) return;
   const t = a.currentTime + delay;
-  const o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
-  g.gain.setValueAtTime(gain, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t); o.stop(t + dur + 0.02);
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  osc.connect(g).connect(a.destination);
+  osc.start(t); osc.stop(t + dur + .05);
 }
 
-function noise(dur, gain = 0.08, freq = 1200, delay = 0) {
+function noise({ dur = .16, gain = .12, freq = 900, delay = 0 } = {}) {
   if (muted) return;
   const a = ac(); if (!a) return;
   const t = a.currentTime + delay;
-  const buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate);
+  const len = Math.max(1, Math.floor(a.sampleRate * dur));
+  const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const src = a.createBufferSource(); src.buffer = buf;
-  const f = a.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
-  const g = a.createGain(); g.gain.value = gain;
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8;
+  const g = a.createGain(); g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   src.connect(f).connect(g).connect(a.destination);
   src.start(t);
 }
 
 export const sfx = {
-  draw: () => noise(0.09, 0.05, 2400),
-  play: () => { noise(0.12, 0.07, 1800); tone(520, 0.08, "triangle", 0.05, 160); },
-  hit: () => { noise(0.14, 0.14, 700); tone(150, 0.16, "square", 0.06, -70); },
-  block: () => tone(240, 0.14, "triangle", 0.1, -60),
-  burn: () => { noise(0.3, 0.1, 900); tone(880, 0.2, "sawtooth", 0.03, -500); },
-  hurt: () => tone(190, 0.22, "sawtooth", 0.09, -90),
-  gold: () => { tone(1320, 0.09, "sine", 0.07); tone(1760, 0.14, "sine", 0.07, 0, 0.07); },
-  heal: () => { tone(523, 0.16, "sine", 0.07); tone(784, 0.22, "sine", 0.07, 0, 0.1); },
-  power: () => { tone(392, 0.18, "triangle", 0.09); tone(587, 0.24, "triangle", 0.09, 0, 0.09); },
-  death: () => { noise(0.4, 0.12, 500); tone(320, 0.4, "triangle", 0.08, -220); },
-  turn: () => tone(440, 0.07, "triangle", 0.05),
-  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, "triangle", 0.09, 0, i * 0.13)),
-  lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.36, "triangle", 0.09, 0, i * 0.16)),
-  click: () => tone(700, 0.05, "triangle", 0.04),
+  click: () => tone(660, { dur: .07, gain: .07 }),
+  draw: () => noise({ dur: .09, gain: .05, freq: 2400 }),
+  playCard: () => { noise({ dur: .14, gain: .09, freq: 1600 }); tone(523, { dur: .14, gain: .08 }); },
+  slash: () => { noise({ dur: .16, gain: .16, freq: 3200 }); tone(220, { dur: .16, type: 'sawtooth', gain: .07, slide: -140 }); },
+  burn: () => { noise({ dur: .3, gain: .1, freq: 600 }); tone(180, { dur: .3, type: 'sawtooth', gain: .05, slide: 160 }); },
+  block: () => { tone(392, { dur: .16, gain: .1 }); tone(587, { dur: .2, gain: .07, delay: .05 }); },
+  hurt: () => tone(160, { dur: .22, type: 'square', gain: .09, slide: -70 }),
+  enemyDie: () => { tone(392, { dur: .3, gain: .1, slide: -260 }); noise({ dur: .34, gain: .08, freq: 500, delay: .04 }); },
+  coin: () => { tone(988, { dur: .1, gain: .09 }); tone(1319, { dur: .18, gain: .09, delay: .07 }); },
+  reward: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, { dur: .26, gain: .1, delay: i * .09 })),
+  relic: () => [392, 587, 784].forEach((f, i) => tone(f, { dur: .4, type: 'sine', gain: .12, delay: i * .12 })),
+  heal: () => [440, 554, 659].forEach((f, i) => tone(f, { dur: .3, type: 'sine', gain: .09, delay: i * .1 })),
+  turn: () => tone(440, { dur: .1, gain: .06 }),
+  victory: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, { dur: .5, gain: .11, delay: i * .14 })),
+  defeat: () => [392, 330, 262, 196].forEach((f, i) => tone(f, { dur: .55, type: 'sine', gain: .11, delay: i * .2 })),
 };
