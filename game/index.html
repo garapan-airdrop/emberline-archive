@@ -30,6 +30,10 @@ button{font-family:inherit;cursor:pointer}
 @keyframes shake{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,2px)}55%{transform:translate(5px,-2px)}80%{transform:translate(-3px,1px)}}
 .screen{position:absolute;inset:0;padding:58px 34px 18px;animation:screenIn .45s ease both}
 @keyframes screenIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+/* screenshot presets (?shot=…) freeze entrance/pulse animations for a stable frame */
+.shot-mode .screen,.shot-mode .node.reachable,.shot-mode .fighter.targetable .art,
+.shot-mode .title-art .hero,.shot-mode .title-art .boss-sil{animation:none}
+.shot-mode .card.r-rare .art-panel::after{animation:none;background-position:65% 0}
 
 /* ---------- HUD ---------- */
 #hud{position:absolute;top:0;left:0;right:0;height:50px;display:flex;align-items:center;gap:14px;padding:0 18px;
@@ -84,7 +88,8 @@ h1.game-title{font-family:var(--serif);font-size:70px;line-height:.98;font-weigh
 
 /* ---------- combat ---------- */
 .combat-top{display:flex;justify-content:space-between;align-items:flex-start}
-.floor-banner{font-family:var(--serif);font-size:15px;letter-spacing:.18em;color:var(--ink-dim)}
+.floor-banner{font-family:var(--serif);font-size:15px;letter-spacing:.18em;color:var(--ink);
+  text-shadow:0 2px 8px rgba(0,0,0,.95);background:rgba(10,6,3,.45);padding:5px 12px;border-radius:9px}
 .floor-banner b{color:var(--gold);font-size:18px}
 .log-ticker{max-width:392px;background:var(--panel);border:1px solid rgba(255,255,255,.13);border-radius:12px;padding:10px 15px;font-size:13.5px;line-height:1.45;min-height:58px}
 .log-ticker .who{color:var(--gold);font-weight:800}
@@ -158,11 +163,34 @@ h1.game-title{font-family:var(--serif);font-size:70px;line-height:.98;font-weigh
 .card h4{font-family:var(--serif);font-size:16.5px;line-height:1.08;min-height:36px;padding-left:22px}
 .card .art-panel{height:76px;border-radius:9px;margin:4px 0 6px;position:relative;overflow:hidden;border:1.5px solid rgba(90,58,20,.55);
   display:flex;align-items:center;justify-content:center}
-.card .art-panel svg{width:64px;height:64px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.card .art-panel svg{width:64px;height:64px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));position:relative;z-index:2}
+.card .art-panel svg.art-scene{position:absolute;inset:0;width:100%;height:100%;filter:none;z-index:1}
+.card.r-rare .art-panel::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:linear-gradient(115deg,transparent 32%,rgba(255,247,214,.5) 48%,transparent 62%);
+  background-size:240% 100%;animation:sheen 3.2s ease-in-out infinite}
+@keyframes sheen{0%,55%{background-position:120% 0}90%,100%{background-position:-60% 0}}
 .card .type-line{text-align:center;font-size:9.8px;font-weight:850;letter-spacing:.2em;color:#7c5a24;text-transform:uppercase}
 .card .rules{font-size:12.6px;line-height:1.34;text-align:center;margin-top:3px;font-weight:560}
 .card .rules b{color:#b91c1c;font-size:13.5px}
 .card .exhaust-tag{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:9.5px;letter-spacing:.24em;font-weight:850;color:#9a3412}
+.card .retain-tag{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:9.5px;letter-spacing:.24em;font-weight:850;color:#0f766e}
+.ember-chip{border-color:rgba(255,122,60,.7);color:#ffedd5;background:rgba(124,45,18,.45)}
+.asc-row{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.asc-label{font-size:12.5px;font-weight:850;letter-spacing:.14em;color:var(--ink-dim);text-transform:uppercase}
+.asc-btn{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);
+  font-family:var(--serif);font-size:16px;font-weight:800;transition:transform .12s,box-shadow .12s}
+.asc-btn:hover{transform:translateY(-2px)}
+.asc-btn.on{background:radial-gradient(circle at 35% 30%,#ffd9a0,#ff7a3c 65%,#c2410c);color:#431407;border-color:#ffb347;
+  box-shadow:0 0 18px rgba(255,122,60,.65)}
+.asc-desc{font-size:13px;color:var(--ink-dim);font-style:italic}
+.help-modal{width:1060px}
+.help-intro{color:var(--ink-dim);font-size:14.5px;line-height:1.55;margin:10px 0 4px}
+.help-intro b{color:var(--ink)}
+.help-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 26px;margin-top:16px}
+.help-row{display:flex;gap:13px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 15px}
+.help-row .help-ico{font-size:25px;flex:none}
+.help-row b{font-family:var(--serif);font-size:16px}
+.help-row p{font-size:12.8px;color:var(--ink-dim);line-height:1.5;margin-top:2px}
 .end-turn{flex:none;width:128px;height:118px;border-radius:16px;border:2px solid #5eead4;align-self:flex-end;margin-bottom:6px;
   background:linear-gradient(180deg,#134e4a,#0f766e);color:#ecfdf5;box-shadow:0 10px 28px rgba(13,148,136,.45);transition:transform .12s,filter .12s}
 .end-turn:hover{transform:translateY(-3px);filter:brightness(1.15)}
@@ -182,8 +210,9 @@ h1.game-title{font-family:var(--serif);font-size:70px;line-height:.98;font-weigh
 
 /* ---------- map ---------- */
 .map-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:4px}
-.map-head h2,.panel-title{font-family:var(--serif);font-size:34px}
-.map-head p{color:var(--ink-dim);font-size:14px;margin-top:3px}
+.map-head h2,.panel-title{font-family:var(--serif);font-size:34px;text-shadow:0 3px 14px rgba(0,0,0,.85)}
+.map-head p{color:var(--ink);font-size:14px;margin-top:3px;text-shadow:0 2px 8px rgba(0,0,0,.9);background:rgba(10,6,3,.45);
+  display:inline-block;padding:3px 10px;border-radius:8px}
 .legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:560px}
 .legend span{font-size:11.5px;font-weight:750;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:4px 10px}
 .map-board{position:relative;height:520px;margin-top:6px;background:linear-gradient(180deg,rgba(20,12,6,.55),rgba(10,6,3,.75));
@@ -240,8 +269,8 @@ h1.game-title{font-family:var(--serif);font-size:70px;line-height:.98;font-weigh
 .shop-item .card{width:172px;height:242px;margin:0}
 .shop-item .buy{margin-top:12px}
 .event-art{width:210px;margin:6px auto 2px;filter:drop-shadow(0 14px 20px rgba(0,0,0,.6))}
-.end-stats{display:flex;gap:14px;justify-content:center;margin:22px 0}
-.end-stats .loot{min-width:130px}
+.end-stats{display:flex;gap:12px;justify-content:center;margin:22px auto;flex-wrap:wrap;max-width:1080px}
+.end-stats .loot{min-width:118px}
 .end-stats .loot .v{font-family:var(--serif);font-size:30px;display:block;color:var(--gold)}
 .end-stats .loot .k{font-size:11px;letter-spacing:.22em;color:var(--ink-dim);font-weight:800}
 .modal-back{position:absolute;inset:0;background:rgba(4,2,1,.78);z-index:80;display:flex;align-items:center;justify-content:center;animation:screenIn .25s ease both}

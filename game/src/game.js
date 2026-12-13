@@ -22,18 +22,19 @@ let uidSeq = 1;
 
 /* ---------------- run state ---------------- */
 let S = null;
+let emberLevel = 0; // ascension: 0 = a fair fire, 3 = the stacks fight back
 function newRun(seed) {
   const rng = mulberry(seed);
   S = {
-    screen: 'title', seed, rng,
+    screen: 'title', seed, rng, ascension: emberLevel,
     hp: 78, maxHp: 78, gold: 99,
     deck: STARTER_DECK.map(id => ({ id, up: false })),
     relics: [], phoenixUsed: false,
     map: genMap(rng), cur: null, floor: 0,
     combat: null, reward: null, shop: null, event: null, eventResult: null,
-    restMode: null, selected: -1, busy: false, deckView: false,
+    restMode: null, selected: -1, busy: false, deckView: false, helpView: false,
     log: [], floaters: [], toast: null, shake: false,
-    stats: { battles: 0, elites: 0, cardsPlayed: 0, damageDealt: 0, goldEarned: 0, floorsCleared: 0 },
+    stats: { battles: 0, elites: 0, cardsPlayed: 0, damageDealt: 0, goldEarned: 0, floorsCleared: 0, turns: 0 },
     muted: isMuted(),
   };
   return S;
@@ -130,16 +131,20 @@ function randomRelicChoices(n = 3) {
   return shuffle([...pool]).slice(0, n).map(r => r.id);
 }
 function gainRelic(id) {
-  if (!S.relics.includes(id)) { S.relics.push(id); log(`Wax seal gained: <span class="who">${RELIC_BY_ID[id].name}</span>.`); }
+  if (S.relics.includes(id)) return;
+  S.relics.push(id);
+  log(`Wax seal gained: <span class="who">${RELIC_BY_ID[id].name}</span>.`);
+  if (id === 'candle-of-vigil') { S.maxHp += 12; healPlayer(12); }
 }
 
 /* ---------------- combat setup ---------------- */
 function makeEnemy(defId, floorScale = 0) {
   const d = ENEMY_BY_ID[defId];
-  const hp = d.hp + floorScale + ri(0, 4);
+  const hp = Math.round((d.hp + floorScale + ri(0, 4)) * (1 + .08 * S.ascension));
   return {
     uid: uidSeq++, defId, name: d.name, art: d.art, hue: d.hue,
     hp, maxHp: hp, block: 0, burn: 0, fray: 0, exp: 0, might: 0,
+    dmgBonus: S.ascension, // Ember levels: +1 damage per hit, shown in intents
     intent: null, moveIdx: ri(0, d.moves.length - 1), hitFlash: false, lunging: false,
     elite: !!d.elite, boss: !!d.boss,
   };
@@ -152,7 +157,7 @@ function chooseIntent(e) {
 function encounterFor(node) {
   if (node.type === 'boss') return [makeEnemy(BOSS.id)];
   if (node.type === 'elite') return [makeEnemy(pick(ELITES).id, node.floor)];
-  const tier = ENEMIES.slice(0, Math.min(ENEMIES.length, 4 + node.floor));
+  const tier = node.floor >= 4 ? ENEMIES : ENEMIES.slice(0, Math.min(ENEMIES.length, 6 + node.floor));
   const count = node.floor < 3 ? ri(1, 2) : node.floor < 5 ? 2 : (S.rng() < .68 ? 2 : 3);
   return Array.from({ length: count }, () => makeEnemy(pick(tier).id, node.floor));
 }
@@ -163,13 +168,14 @@ function startCombat(node) {
     drawPile, hand: [], discard: [], exhaust: [],
     energy: 3, maxEnergy: 3, turn: 0, block: 0,
     might: 0, ward: 0, fray: 0, exp: 0, burn: 0, nextDraw: 0,
-    powers: { ember: 0, draw: 0, energy: 0 },
-    cardsPlayedThisCombat: 0, over: false,
+    powers: { ember: 0, draw: 0, energy: 0, ashes: 0, emberAll: 0 },
+    cardsPlayedThisCombat: 0, strikePlayedThisTurn: false, over: false,
   };
   S.screen = 'combat'; S.selected = -1;
   if (hasRelic('wax-seal-ring')) S.combat.ward += 2;
   if (hasRelic('iron-bookplate')) S.combat.block += 10;
   if (hasRelic('red-pen')) S.combat.might += 1;
+  if (hasRelic('soot-censer')) S.combat.enemies.forEach(e => { e.burn += 1; });
   S.combat.enemies.forEach(chooseIntent);
   const names = S.combat.enemies.map(e => e.name).join(' & ');
   log(`<span class="who">${names}</span> ${S.combat.enemies.length > 1 ? 'bar' : 'bars'} the way. Read the intents, then strike.`);
@@ -177,11 +183,13 @@ function startCombat(node) {
 }
 function drawCards(n) {
   const c = S.combat;
+  let watchBonus = false;
   for (let i = 0; i < n; i++) {
     if (!c.drawPile.length) {
       if (!c.discard.length) break;
       c.drawPile = shuffle(c.discard); c.discard = [];
       log('The discard pile is reshuffled into a fresh deck.');
+      if (hasRelic('ashen-pocketwatch') && !watchBonus) { watchBonus = true; n++; }
     }
     if (c.hand.length < 10) c.hand.push(c.drawPile.pop());
   }
@@ -189,20 +197,26 @@ function drawCards(n) {
 }
 function startPlayerTurn(first = false) {
   const c = S.combat;
-  c.turn++;
+  c.turn++; S.stats.turns++;
+  c.strikePlayedThisTurn = false;
   if (c.burn > 0) {
     hurtPlayer(c.burn, true);
     log(`Burn sears you for <b>${c.burn}</b>.`);
     c.burn = Math.max(0, c.burn - 1);
     if (checkDefeat()) return;
   }
-  c.block = c.ward;
+  c.block = first ? c.block + c.ward : c.ward; // Ward refills Block each turn; relic Block stacks on turn 1
   c.maxEnergy = 3 + c.powers.energy + (hasRelic('ashen-hourglass') && c.turn % 3 === 0 ? 1 : 0);
   c.energy = c.maxEnergy + (first && hasRelic('brass-lamp') ? 1 : 0);
   if (c.powers.ember > 0) {
     const alive = c.enemies.filter(e => e.hp > 0);
     if (alive.length) { const t = pick(alive); t.burn += c.powers.ember; log(`Your standing order sets <span class="who">${t.name}</span> smouldering — Burn ${t.burn}.`); }
   }
+  if (c.powers.emberAll > 0) {
+    c.enemies.filter(e => e.hp > 0).forEach(e => { e.burn += c.powers.emberAll; });
+    log(`Cinders drift over every enemy — +${c.powers.emberAll} Burn to all.`);
+  }
+  if (c.powers.ashes > 0) c.block += c.powers.ashes;
   const drawN = 5 + c.powers.draw + c.nextDraw + (first && hasRelic('spare-quill') ? 1 : 0);
   c.nextDraw = 0;
   drawCards(drawN);
@@ -300,11 +314,21 @@ function playCard(handIdx, target) {
   const targets = fx.all ? c.enemies.filter(e => e.hp > 0) : (target && target.hp > 0 ? [target] : []);
   if (fx.dmg) {
     sfx.slash();
+    const knifeBonus = def.type === 'Strike' && hasRelic('quill-knife') && !c.strikePlayedThisTurn ? 4 : 0;
     for (const t of targets) {
-      const perHit = fx.dmg + c.might + (fx.dmgPerBurn ? fx.dmgPerBurn * t.burn : 0);
-      for (let h = 0; h < (fx.hits || 1); h++) damageEnemy(t, perHit);
+      let perHit = fx.dmg + c.might + (fx.dmgPerBurn ? fx.dmgPerBurn * t.burn : 0);
+      if (c.fray > 0) perHit = Math.floor(perHit * .75); // Frayed weakens your attacks too
+      for (let h = 0; h < (fx.hits || 1); h++) {
+        damageEnemy(t, perHit + (h === 0 && t === targets[0] ? knifeBonus : 0));
+      }
     }
     log(`<span class="who">${nameOf(inst)}</span> — ${def.type === 'Strike' ? 'the quill finds its mark.' : 'ink flies.'}`);
+  }
+  if (def.type === 'Strike') c.strikePlayedThisTurn = true;
+  if (fx.cleanse) {
+    c.burn = 0; c.fray = 0; c.exp = 0;
+    floater(150, 352, '✦ Cleansed', '#99f6e4', 27);
+    log('You shake the ash, webs and ink from your coat — cleansed.');
   }
   if (fx.burn) { targets.forEach(t => { t.burn += fx.burn; floater(enemyX(c.enemies.indexOf(t)), 300, `🔥 Burn ${t.burn}`, '#fdba74', 25); }); sfx.burn(); }
   if (fx.fray) targets.forEach(t => { t.fray += fx.fray; floater(enemyX(c.enemies.indexOf(t)), 326, `🕸 Frayed ${t.fray}`, '#c4b5fd', 23); });
@@ -360,7 +384,8 @@ function checkCombatEnd() {
     S.busy = false;
     if (node.type === 'boss') { S.won = true; S.screen = 'end'; sfx.victory(); render(); return; }
     const baseGold = node.type === 'elite' ? ri(42, 58) : ri(17, 32);
-    const gold = Math.round(baseGold * (hasRelic('gilded-ribbon') ? 1.25 : 1));
+    const gold = Math.round(baseGold * (hasRelic('gilded-ribbon') ? 1.25 : 1))
+      + (node.type === 'elite' && hasRelic('golden-bookend') ? 15 : 0);
     S.gold += gold; S.stats.goldEarned += gold;
     S.reward = {
       gold, cards: randomCardChoices(3), pickedCard: false,
@@ -379,7 +404,9 @@ async function endTurn() {
   const c = S.combat;
   if (!c || S.busy || c.over) return;
   S.busy = true; S.selected = -1;
-  c.discard.push(...c.hand); c.hand = [];
+  const retained = c.hand.filter(inst => fxOf(inst).retain);
+  c.discard.push(...c.hand.filter(inst => !fxOf(inst).retain));
+  c.hand = retained; // Retain cards stay in hand for next turn
   sfx.turn(); render();
   await wait(340);
   for (const e of c.enemies) {
@@ -400,7 +427,7 @@ async function endTurn() {
     await wait(210);
     e.lunging = false;
     if (mv.kind === 'attack') {
-      let per = mv.dmg + e.might;
+      let per = mv.dmg + e.might + (e.dmgBonus || 0);
       if (e.fray > 0) per = Math.floor(per * .75);
       for (let h = 0; h < (mv.hits || 1); h++) { hurtPlayer(per); render(); await wait(240); }
       if (mv.burn) { c.burn += mv.burn; log(`<span class="who">${e.name}</span> sets your margins alight — Burn ${c.burn}.`); }
@@ -458,6 +485,7 @@ function enterNode(id) {
   S.cur = id; S.floor = node.floor; sfx.click();
   if (node.type === 'battle' || node.type === 'elite' || node.type === 'boss') { startCombat(node); return; }
   node.done = true;
+  if (hasRelic('margin-compass')) healPlayer(3);
   S.stats.floorsCleared = Math.max(S.stats.floorsCleared, node.floor + 1);
   if (node.type === 'rest') { S.screen = 'rest'; S.restMode = null; }
   if (node.type === 'shop') { S.screen = 'shop'; S.shop = makeShop(); }
@@ -487,6 +515,11 @@ function applyEventFx(fx) {
     S.deck.push({ id: rare.id, up: false });
     notes.push(`${rare.name} joined your deck.`);
   }
+  if (fx.maxHp) { S.maxHp += fx.maxHp; S.hp += fx.maxHp; notes.push(`Max HP +${fx.maxHp} (now ${S.maxHp}).`); }
+  if (fx.removeRandom && S.deck.length > 5) {
+    const [gone] = S.deck.splice(Math.floor(S.rng() * S.deck.length), 1);
+    notes.push(`${nameOf(gone)} was struck from your deck.`);
+  }
   return notes.join(' ');
 }
 
@@ -506,7 +539,7 @@ function cardHTML(inst, { key = null, cls = '', act = null, idx = null } = {}) {
     ${cardArtPanel(def)}
     <div class="type-line">${def.type} · ${def.rarity}</div>
     <div class="rules">${textOf(inst)}</div>
-    ${fx.exh ? '<div class="exhaust-tag">EXHAUST</div>' : ''}
+    ${fx.exh ? '<div class="exhaust-tag">EXHAUST</div>' : fx.retain ? '<div class="retain-tag">RETAIN</div>' : ''}
   </button>`;
 }
 function statusChips(o, isPlayer = false) {
@@ -524,7 +557,7 @@ function intentHTML(e) {
   if (!mv) return '';
   let main = '', calm = false;
   if (mv.kind === 'attack') {
-    let per = mv.dmg + e.might;
+    let per = mv.dmg + e.might + (e.dmgBonus || 0);
     if (e.fray > 0) per = Math.floor(per * .75);
     main = `⚔ ATTACK ${per}${mv.hits > 1 ? ` ×${mv.hits}` : ''}`;
   } else if (mv.kind === 'defend') { main = `🛡 DEFEND ${mv.block}`; calm = true; }
@@ -543,9 +576,11 @@ function hudHTML() {
     <div class="hud-chip">🪙 <b>${S.gold}</b> gold</div>
     <button class="hud-chip" data-act="deck" title="View your deck">▦ Deck <b>${S.deck.length}</b></button>
     <div class="hud-chip">Floor <b>${Math.min(9, S.floor + 1)}</b> / 9</div>
+    ${S.ascension > 0 ? `<div class="hud-chip ember-chip" title="Ember level ${S.ascension}: enemies have +${S.ascension * 8}% HP and +${S.ascension} damage per hit">🔥 Ember <b>${S.ascension}</b></div>` : ''}
     <div class="relic-row">${S.relics.map(id => `<div class="relic-ico" title="${esc(RELIC_BY_ID[id].name)} — ${esc(RELIC_BY_ID[id].text)}">${RELIC_BY_ID[id].icon}</div>`).join('')}</div>
     <div class="spacer"></div>
     <div class="seed">seed ${S.seed}</div>
+    <button class="icon-btn" data-act="help" title="How to play (H)">?</button>
     <button class="icon-btn" data-act="mute" title="Mute (M)">${S.muted ? '🔇' : '🔊'}</button>
     <button class="hud-chip" data-act="newrun" title="Abandon this run and start over">↻ New run</button>
   </div>`;
@@ -575,12 +610,20 @@ function titleHTML() {
       <div class="title-cta">
         <button class="btn btn-primary" data-act="begin">▶ &nbsp;Begin the climb</button>
         <button class="btn btn-ghost" data-act="reseed">🎲 New seed · ${S.seed}</button>
+        <button class="btn btn-ghost" data-act="daily" title="Today's seed — same library for everyone, all day">📅 Daily seed</button>
+        <button class="btn btn-ghost" data-act="help">? How to play</button>
+      </div>
+      <div class="asc-row" title="Ember levels make the stacks fight back: tougher, harder-hitting enemies and stingier rests">
+        <span class="asc-label">🔥 Ember level</span>
+        ${[0, 1, 2, 3].map(n => `<button class="asc-btn ${S.ascension === n ? 'on' : ''}" data-act="ascension" data-idx="${n}">${n}</button>`).join('')}
+        <span class="asc-desc">${['A fair fire.', 'Enemies +8% HP, +1 damage.', 'Enemies +16% HP, +2 damage. Rests heal less.', 'Enemies +24% HP, +3 damage. The stacks fight back.'][S.ascension]}</span>
       </div>
       <div class="feature-chips">
-        <span class="chip"><b>36</b> unique cards + upgrades</span>
-        <span class="chip"><b>10</b> enemies · <b>2</b> elites · <b>1</b> boss</span>
-        <span class="chip"><b>14</b> wax-seal relics</span>
-        <span class="chip">seeded runs · keyboard + mouse</span>
+        <span class="chip"><b>50</b> unique cards + upgrades</span>
+        <span class="chip"><b>13</b> enemies · <b>3</b> elites · <b>1</b> boss</span>
+        <span class="chip"><b>20</b> wax-seal relics</span>
+        <span class="chip"><b>8</b> strange shelves (events)</span>
+        <span class="chip">seeded + daily runs · Ember ascension</span>
       </div>
     </div>
     <div class="title-art">
@@ -701,8 +744,12 @@ function rewardHTML() {
   </div></div>`;
 }
 
+function restHealAmt() {
+  const base = Math.round(S.maxHp * .3 * (1 - .07 * S.ascension));
+  return base + (hasRelic('stone-lectern') ? 15 : 0);
+}
 function restHTML() {
-  const healAmt = Math.round(S.maxHp * .3) + (hasRelic('stone-lectern') ? 15 : 0);
+  const healAmt = restHealAmt();
   if (S.restMode === 'upgrade') {
     return `<div class="screen"><div class="center-panel" style="max-width:1120px">
       <div class="kicker">Reading nook · annotate</div><h2>Annotate a Card</h2>
@@ -789,7 +836,10 @@ function endHTML() {
       <div class="loot"><span class="v">${S.deck.length}</span><span class="k">DECK SIZE</span></div>
       <div class="loot"><span class="v">${S.relics.length}</span><span class="k">RELICS</span></div>
       <div class="loot"><span class="v">${st.damageDealt}</span><span class="k">DAMAGE DEALT</span></div>
-      <div class="loot"><span class="v">${S.seed}</span><span class="k">SEED</span></div>
+      <div class="loot"><span class="v">${st.cardsPlayed}</span><span class="k">CARDS PLAYED</span></div>
+      <div class="loot"><span class="v">${st.goldEarned}</span><span class="k">GOLD EARNED</span></div>
+      <div class="loot"><span class="v">${st.turns}</span><span class="k">TURNS</span></div>
+      <div class="loot"><span class="v">${S.seed}</span><span class="k">SEED${S.ascension ? ` · EMBER ${S.ascension}` : ''}</span></div>
     </div>
     <button class="btn btn-primary" data-act="newrun">↻ &nbsp;New run — reshuffle the library</button>
     <div class="controls-note">Tip: Burn + Exposed melts elites. A lean deck beats a fat one. Ward is forever; Block is for one turn.</div>
@@ -808,6 +858,28 @@ function deckModalHTML() {
   </div></div>`;
 }
 
+function helpModalHTML() {
+  if (!S.helpView) return '';
+  const row = (ico, name, text) => `<div class="help-row"><span class="help-ico">${ico}</span><div><b>${name}</b><p>${text}</p></div></div>`;
+  return `<div class="modal-back" data-act="help-close"><div class="modal help-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>How to Play — Emberline Archive</h3>
+      <button class="btn btn-ghost" data-act="help-close">✕ Close</button></div>
+    <p class="help-intro">Climb <b>9 branching floors</b> and defeat <b>The Final Redaction</b>. Every enemy telegraphs its exact intent before you commit — the numbers never lie. After each battle, add 1 of 3 cards (or skip to stay lean); elites guard a choice of wax-seal relics.</p>
+    <div class="help-grid">
+      ${row('⚡', 'Energy & turns', 'Draw 5 cards, spend 3 Energy. Click a card, then its target — or press 1–9. E / Space ends the turn. Block fades at turn end; Ward refills it.')}
+      ${row('🔥', 'Burn', 'Ticks for its full value at the start of the victim\'s turn, ignoring Block, then drops by 1. Stack it and watch elites melt.')}
+      ${row('🕸', 'Frayed', 'Attacks deal 25% less damage. Fades by 1 each round. Works on you too — cleanse it or block through it.')}
+      ${row('◎', 'Exposed', 'Takes 50% more damage from attacks. Fades by 1 each round. Pair with multi-hit Strikes.')}
+      ${row('✒', 'Might & Ward', 'Might adds damage to every hit you deal. Ward is permanent Block that refills each turn. Both last the whole combat.')}
+      ${row('📌', 'Retain & Exhaust', 'Retain cards stay in your hand at end of turn. Exhaust cards leave the combat. Standing Orders stay in play as powers.')}
+      ${row('🗺', 'The map', 'Battles build your deck, elites guard relics, rests heal or upgrade, shops sell cards/relics/removal/tea, odd shelves hide events. Every road ends at the boss.')}
+      ${row('🔥', 'Ember levels', 'Optional ascension on the title screen: enemies gain HP and damage, rests heal less. Daily seed gives everyone the same library for a day.')}
+    </div>
+    <p class="controls-note">Keys: <kbd>1</kbd>–<kbd>9</kbd> play card · <kbd>E</kbd> end turn · <kbd>H</kbd> help · <kbd>M</kbd> mute · <kbd>Esc</kbd> cancel/close. A lean deck beats a fat one.</p>
+  </div></div>`;
+}
+
 function render() {
   const screens = { title: titleHTML, map: mapHTML, combat: combatHTML, reward: rewardHTML, rest: restHTML, shop: shopHTML, event: eventHTML, end: endHTML };
   stage.innerHTML = `
@@ -818,7 +890,8 @@ function render() {
     ${hudHTML()}
     ${S.floaters.map(f => `<div class="floater" style="left:${f.x}px;top:${f.y}px;color:${f.color};font-size:${f.size}px">${f.text}</div>`).join('')}
     ${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ''}
-    ${deckModalHTML()}`;
+    ${deckModalHTML()}
+    ${helpModalHTML()}`;
   fitStage();
 }
 function fitStage() {
@@ -834,6 +907,14 @@ function toMap() { S.screen = 'map'; S.combat = null; S.reward = null; render();
 const actions = {
   begin() { sfx.reward(); S.screen = 'map'; render(); },
   reseed() { newRun(Math.floor(Math.random() * 90000000) + 10000000); sfx.click(); render(); },
+  daily() {
+    const d = new Date();
+    const seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    newRun(seed); sfx.click(); toast(`📅 Daily seed ${seed} — same library for everyone today.`); render();
+  },
+  ascension(el) { emberLevel = Number(el.dataset.idx); S.ascension = emberLevel; sfx.click(); render(); },
+  help() { S.helpView = true; sfx.click(); render(); },
+  'help-close'() { S.helpView = false; render(); },
   newrun() { newRun(Math.floor(Math.random() * 90000000) + 10000000); sfx.click(); render(); },
   mute() { S.muted = !S.muted; setMuted(S.muted); render(); },
   deck() { S.deckView = true; sfx.click(); render(); },
@@ -858,7 +939,7 @@ const actions = {
   relic(el) { gainRelic(el.dataset.idx); S.reward.pickedRelic = true; sfx.relic(); toMap(); },
   'reward-skip-relic'() { S.reward.pickedRelic = true; toMap(); },
   'rest-heal'() {
-    const amt = Math.round(S.maxHp * .3) + (hasRelic('stone-lectern') ? 15 : 0);
+    const amt = restHealAmt();
     healPlayer(amt); toast(`🕯️ You rest and heal ${amt} HP.`); toMap();
   },
   'rest-annotate'() { S.restMode = 'upgrade'; render(); },
@@ -908,8 +989,10 @@ stage.addEventListener('click', ev => {
 });
 addEventListener('keydown', ev => {
   if (ev.key === 'm' || ev.key === 'M') { actions.mute(); return; }
+  if (ev.key === 'h' || ev.key === 'H' || ev.key === '?') { S.helpView = !S.helpView; render(); return; }
   if (ev.key === 'Escape') {
-    if (S.deckView) { S.deckView = false; render(); }
+    if (S.helpView) { S.helpView = false; render(); }
+    else if (S.deckView) { S.deckView = false; render(); }
     else if (S.selected >= 0) { S.selected = -1; render(); }
     return;
   }
@@ -933,7 +1016,8 @@ function presetCombat(enemyIds, handIds, tweak) {
     discard: Array.from({ length: 3 }, () => ({ id: 'margin-guard', up: false, uid: uidSeq++ })),
     exhaust: [{ id: 'mending-verse', up: false, uid: uidSeq++ }],
     energy: 2, maxEnergy: 3, turn: 3, block: 5, might: 1, ward: 2, fray: 0, exp: 0, burn: 0,
-    nextDraw: 0, powers: { ember: 0, draw: 0, energy: 0 }, cardsPlayedThisCombat: 6, over: false,
+    nextDraw: 0, powers: { ember: 0, draw: 0, energy: 0, ashes: 0, emberAll: 0 },
+    cardsPlayedThisCombat: 6, strikePlayedThisTurn: false, over: false,
   };
   S.combat.enemies.forEach(chooseIntent);
   S.screen = 'combat';
@@ -946,23 +1030,26 @@ function setupShot(name, seed) {
   S.relics = ['brass-lamp', 'ember-heart', 'wax-seal-ring'];
   if (name === 'combat') {
     S.floor = 3;
-    presetCombat(['torn-folio', 'blot-sprite'],
-      ['red-ink-slash', 'kindling-fan', { id: 'margin-guard', up: true }, 'quick-index', 'ashen-dab'],
+    S.relics = ['brass-lamp', 'ember-heart', 'wax-seal-ring', 'soot-censer'];
+    presetCombat(['paper-dragon', 'torn-folio'],
+      ['cinder-rain', 'kindling-fan', { id: 'margin-guard', up: true }, 'phoenix-quill', 'ashen-dab'],
       c => {
-        c.enemies[0].hp = 24; c.enemies[0].burn = 4; c.enemies[0].exp = 1;
-        c.enemies[0].intent = { kind: 'attack', label: 'Page Slam', dmg: 9 };
-        c.enemies[1].hp = 19;
-        c.enemies[1].intent = { kind: 'attack', label: 'Double Dab', dmg: 4, hits: 2 };
+        c.enemies[0].hp = 31; c.enemies[0].burn = 4; c.enemies[0].exp = 1;
+        c.enemies[0].intent = { kind: 'attack', label: 'Wing Gust', dmg: 7, hits: 2 };
+        c.enemies[1].hp = 24; c.enemies[1].burn = 2;
+        c.enemies[1].intent = { kind: 'attack', label: 'Page Slam', dmg: 9 };
         const n = nodeById(c.nodeId); n.floor = 3;
       });
     S.floor = 3;
     S.log = [
-      'Kindling set the <span class="who">Torn Folio</span> smouldering — Burn 4, and it stands Exposed.',
-      '<span class="who">Blot Sprite</span> dabs at your margins.',
-      'Your Ward holds. Spend the last 2 Energy wisely.',
+      'Kindling set the <span class="who">Paper Dragon</span> smouldering — Burn 4, and it stands Exposed.',
+      '<span class="who">Torn Folio</span> winds up a Page Slam for 9.',
+      'Your Ward holds. Phoenix Quill retains — spend the last 2 Energy wisely.',
     ];
   } else if (name === 'map') {
     S.floor = 3;
+    S.ascension = 2;
+    S.relics = ['brass-lamp', 'ember-heart', 'wax-seal-ring', 'soot-censer'];
     for (const f of S.map.slice(0, 3)) f.forEach(n => { n.done = true; });
     const cur = S.map[2][1]; S.cur = cur.id; cur.done = true;
     S.screen = 'map';
@@ -970,7 +1057,7 @@ function setupShot(name, seed) {
     S.floor = 3;
     S.reward = {
       gold: 34, pickedCard: false, pickedRelic: false, elite: false,
-      cards: [{ id: 'pyre-sentence', up: false }, { id: 'ember-volley', up: false }, { id: 'grand-index', up: false }],
+      cards: [{ id: 'closing-argument', up: false }, { id: 'purge-the-margin', up: false }, { id: 'grand-index', up: false }],
       relics: null,
     };
     S.screen = 'reward';
@@ -978,7 +1065,7 @@ function setupShot(name, seed) {
     S.floor = 8; S.hp = 47; S.gold = 212;
     S.relics = ['brass-lamp', 'ember-heart', 'wax-seal-ring', 'red-pen', 'phoenix-bookmark'];
     presetCombat(['final-redaction'],
-      [{ id: 'final-edit', up: true }, 'bell-of-closing', { id: 'binders-knot', up: true }, 'stoke-the-stacks', 'footnote-fury'],
+      [{ id: 'final-edit', up: true }, 'bell-of-closing', { id: 'binders-knot', up: true }, 'stoke-the-stacks', 'standing-order-cinders'],
       c => {
         const b = c.enemies[0];
         b.hp = 118; b.might = 2; b.burn = 6; b.exp = 2; b.block = 12;
@@ -999,8 +1086,10 @@ function setupShot(name, seed) {
 /* ---------------- boot ---------------- */
 const shot = params.get('shot');
 const seedParam = Number(params.get('seed')) || 20261212;
-if (shot && ['combat', 'map', 'reward', 'boss'].includes(shot)) setupShot(shot, seedParam);
-else { newRun(seedParam); render(); }
+if (shot && ['combat', 'map', 'reward', 'boss'].includes(shot)) {
+  stage.classList.add('shot-mode');
+  setupShot(shot, seedParam);
+} else { newRun(seedParam); render(); }
 
 // Headless smoke-test hook (also handy for curious players in the console).
 window.__ember = {

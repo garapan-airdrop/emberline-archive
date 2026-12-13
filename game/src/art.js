@@ -72,6 +72,14 @@ export function backdropSVG() {
     <rect width="1280" height="720" fill="#140c07"/>
     <rect x="300" y="0" width="680" height="560" fill="#1c1009"/>
     ${arches}
+    <g opacity=".16" fill="#ffb347">
+      <path d="M470 150 L560 150 L760 560 L560 560Z"/>
+      <path d="M640 130 L716 130 L900 560 L740 560Z" opacity=".7"/>
+      <path d="M400 180 L452 180 L520 560 L400 560Z" opacity=".55"/>
+    </g>
+    <g fill="#ffd9a0">
+      ${Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197) % 1240 + 20}" cy="${(i * 89) % 500 + 40}" r="${1.3 + (i % 3) * .8}" opacity="${.25 + (i % 4) * .14}"/>`).join('')}
+    </g>
     ${shelfWall(-24, 300, false)}
     ${shelfWall(1004, 300, true)}
     <rect y="556" width="1280" height="164" fill="url(#${floor})"/>
@@ -137,11 +145,14 @@ const eyes = (x1, x2, y, r = 6, c = '#ff5a4e') =>
    <circle cx="${x1 + r * .3}" cy="${y - r * .3}" r="${r * .22}" fill="#fff"/>`;
 
 export function enemySVG(kind, hue) {
-  const b = gid();
+  const b = gid(), aura = gid();
   const body = (inner) => `<svg viewBox="0 0 220 240" aria-hidden="true">
     <defs><radialGradient id="${b}" cx=".4" cy=".3" r=".95">
       <stop offset="0%" stop-color="hsl(${hue} 62% 62%)"/><stop offset="58%" stop-color="hsl(${hue} 55% 40%)"/><stop offset="100%" stop-color="hsl(${hue} 60% 24%)"/>
-    </radialGradient></defs>${inner}</svg>`;
+    </radialGradient>
+    <radialGradient id="${aura}"><stop offset="0%" stop-color="hsl(${hue} 85% 62%)" stop-opacity=".34"/><stop offset="70%" stop-color="hsl(${hue} 85% 55%)" stop-opacity=".1"/><stop offset="100%" stop-color="hsl(${hue} 85% 55%)" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="110" cy="128" rx="104" ry="112" fill="url(#${aura})"/>
+    ${inner}</svg>`;
   switch (kind) {
     case 'blot': return body(`
       <path d="M110 26 Q168 30 176 96 Q196 128 172 168 Q186 206 140 214 Q128 236 104 220 Q74 238 62 212 Q18 206 36 166 Q12 122 42 94 Q48 32 110 26Z" fill="url(#${b})"/>
@@ -272,13 +283,66 @@ export function enemySVG(kind, hue) {
       <g transform="rotate(18 200 52)"><rect x="193" y="6" width="13" height="74" rx="6" fill="#dc2626"/><path d="M193 80 L199 100 L206 80Z" fill="#f7e3c8"/><path d="M197 92 L199 100 L202 92Z" fill="#7f1d1d"/></g>
       <rect x="66" y="152" width="88" height="56" rx="6" fill="#fdf3d8" transform="rotate(-4 110 180)"/>
       <path d="M76 168 L144 162 M76 184 L128 179" stroke="#dc2626" stroke-width="4.4" stroke-linecap="round"/>`);
+    case 'wraith': return body(`
+      <path d="M110 18 C60 18 42 72 52 128 L34 222 L62 202 L82 230 L100 204 L118 232 L136 204 L156 228 L186 220 L168 128 C178 72 160 18 110 18Z" fill="url(#${b})" opacity=".95"/>
+      <path d="M110 18 C60 18 42 72 52 128 L44 196 Q70 132 76 76 Q82 34 110 18Z" fill="#fff" opacity=".1"/>
+      <ellipse cx="110" cy="84" rx="36" ry="44" fill="#140b24"/>
+      ${eyes(94, 126, 80, 7.5, '#c4b5fd')}
+      <path d="M92 116 Q110 106 128 116 Q118 130 110 128 Q102 130 92 116Z" fill="#c4b5fd" opacity=".9"/>
+      <path d="M66 156 Q110 142 154 156 M72 180 Q110 167 148 180" stroke="#c4b5fd" stroke-width="4" fill="none" opacity=".6"/>
+      <g transform="rotate(-7 110 196)"><rect x="72" y="176" width="76" height="40" rx="5" fill="#fdf3d8"/>
+      <line x1="82" y1="190" x2="138" y2="190" stroke="#7c3aed" stroke-width="4"/>
+      <line x1="82" y1="202" x2="124" y2="202" stroke="#a98a54" stroke-width="3.6"/></g>
+      <path d="M52 128 Q18 142 14 180 M168 128 Q202 142 206 180" stroke="hsl(${hue} 55% 36%)" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="40" cy="56" r="4" fill="#c4b5fd"/><circle cx="182" cy="70" r="3.2" fill="#c4b5fd"/><circle cx="164" cy="34" r="2.6" fill="#e9d5ff"/>`);
+    case 'dragon': return body(`
+      <path d="M96 108 Q28 44 8 96 Q34 104 30 132 Q58 124 66 150 Q84 132 96 138Z" fill="hsl(${hue} 72% 46%)"/>
+      <path d="M124 108 Q192 44 212 96 Q186 104 190 132 Q162 124 154 150 Q136 132 124 138Z" fill="hsl(${hue} 72% 40%)"/>
+      <path d="M96 108 Q44 66 24 96 M124 108 Q176 66 196 96" stroke="hsl(${hue} 80% 68%)" stroke-width="4" fill="none" opacity=".8"/>
+      <path d="M110 84 Q142 88 146 140 Q150 196 128 226 L92 226 Q70 196 74 140 Q78 88 110 84Z" fill="url(#${b})"/>
+      <path d="M88 140 Q110 150 132 140 M86 168 Q110 178 134 168 M90 196 Q110 205 130 196" stroke="#fdf3d8" stroke-width="5" fill="none" opacity=".65"/>
+      <path d="M110 84 L88 34 Q110 18 132 34Z" fill="url(#${b})"/>
+      <path d="M88 40 L66 12 L96 26 M132 40 L154 12 L124 26" fill="#fdf3d8"/>
+      ${eyes(97, 123, 58, 6.5, '#ffb347')}
+      <path d="M92 76 Q110 68 128 76 Q120 88 110 86 Q100 88 92 76Z" fill="#2b0d06"/>
+      <path d="M98 75 L103 84 L108 75 M114 75 L119 84 L124 75" fill="#fdf3d8"/>
+      <ellipse cx="110" cy="98" rx="17" ry="11" fill="#ffb347" opacity=".5"/>
+      <path d="M74 150 Q44 164 40 196 M146 150 Q176 164 180 196" stroke="hsl(${hue} 60% 32%)" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <path d="M128 220 Q176 228 196 206 L182 238 Q150 240 128 230Z" fill="hsl(${hue} 65% 38%)"/>
+      <circle cx="58" cy="70" r="3.4" fill="#ffb347"/><circle cx="168" cy="58" r="2.8" fill="#ffd9a0"/>`);
+    case 'spider': return body(`
+      <g stroke="hsl(${hue} 45% 26%)" stroke-width="10" fill="none" stroke-linecap="round">
+        <path d="M72 108 Q28 84 14 36"/><path d="M66 132 Q16 124 4 84"/>
+        <path d="M66 158 Q18 168 8 208"/><path d="M76 182 Q44 214 48 238"/>
+        <path d="M148 108 Q192 84 206 36"/><path d="M154 132 Q204 124 216 84"/>
+        <path d="M154 158 Q202 168 212 208"/><path d="M144 182 Q176 214 172 238"/>
+      </g>
+      <ellipse cx="110" cy="162" rx="56" ry="62" fill="url(#${b})"/>
+      <path d="M74 132 Q110 148 146 132 M70 166 Q110 182 150 166" stroke="#fdf3d8" stroke-width="4.4" fill="none" opacity=".5"/>
+      <circle cx="110" cy="160" r="17" fill="#fdf3d8" opacity=".92"/>
+      <path d="M98 160 L110 148 L122 160 L110 172Z" fill="hsl(${hue} 65% 40%)"/>
+      <circle cx="110" cy="96" r="34" fill="url(#${b})"/>
+      ${eyes(96, 124, 92, 7, '#f0abfc')}
+      <circle cx="84" cy="106" r="4.4" fill="#f0abfc"/><circle cx="136" cy="106" r="4.4" fill="#f0abfc"/>
+      <path d="M94 118 L100 134 L108 120 M112 120 L120 134 L126 118" fill="#fdf3d8"/>
+      <path d="M84 66 Q110 52 136 66" stroke="#f0b64f" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <circle cx="110" cy="56" r="6" fill="#e5484d" stroke="#f0b64f" stroke-width="2.4"/>`);
     case 'redaction': return body(`
+      <g opacity=".9">
+        <rect x="8" y="52" width="46" height="60" rx="4" fill="#f3e7cf" transform="rotate(-18 31 82)"/>
+        <rect x="168" y="40" width="42" height="56" rx="4" fill="#e7d9ba" transform="rotate(15 189 68)"/>
+        <rect x="16" y="150" width="38" height="50" rx="4" fill="#d9c9a3" transform="rotate(12 35 175)"/>
+        <rect x="172" y="142" width="40" height="52" rx="4" fill="#f3e7cf" transform="rotate(-11 192 168)"/>
+        <rect x="14" y="74" width="34" height="9" fill="#050508" transform="rotate(-18 31 78)"/>
+        <rect x="174" y="62" width="30" height="8" fill="#050508" transform="rotate(15 189 66)"/>
+      </g>
       <path d="M110 14 C52 14 34 74 44 134 L26 232 Q110 248 194 232 L176 134 C186 74 168 14 110 14Z" fill="#0d0d12"/>
       <path d="M110 14 C52 14 34 74 44 134 L34 204 Q64 140 70 80 Q76 30 110 14Z" fill="#ffffff" opacity=".08"/>
       <ellipse cx="110" cy="88" rx="40" ry="48" fill="#f3e7cf"/>
       <rect x="64" y="66" width="92" height="17" rx="3" fill="#050508" transform="rotate(-3 110 74)"/>
       <rect x="74" y="104" width="72" height="14" rx="3" fill="#050508" transform="rotate(2 110 111)"/>
       <circle cx="92" cy="74" r="4.6" fill="#ff3b30"/><circle cx="128" cy="72" r="4.6" fill="#ff3b30"/>
+      <circle cx="92" cy="74" r="10" fill="#ff3b30" opacity=".25"/><circle cx="128" cy="72" r="10" fill="#ff3b30" opacity=".25"/>
       <path d="M58 160 L162 148 L164 168 L60 180Z" fill="#050508"/>
       <path d="M66 196 L154 188 L156 204 L68 212Z" fill="#050508" opacity=".9"/>
       <path d="M44 134 Q6 150 12 196 Q16 224 42 216Z M176 134 Q214 150 208 196 Q204 224 178 216Z" fill="#12121a"/>
@@ -322,10 +386,23 @@ export function glyphSVG(icon, hue) {
 
 export function cardArtPanel(card) {
   const h = card.hue;
+  // Layered mini-scene behind the glyph: sunburst rays, a shelf silhouette
+  // along the bottom, and drifting sparks — every card reads as a place.
+  const rays = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * 30 + (h % 30)) * Math.PI / 180;
+    return `<line x1="50" y1="56" x2="${50 + 72 * Math.cos(a)}" y2="${56 + 72 * Math.sin(a)}" stroke="hsl(${h} 90% 74%)" stroke-width="5" opacity=".16"/>`;
+  }).join('');
+  const sparks = [[16, 20], [84, 16], [24, 74], [78, 80], [50, 10]].map(([x, y], i) =>
+    `<circle cx="${x}" cy="${y}" r="${1.8 + (i % 3)}" fill="#ffd9a0" opacity=".85"/>`).join('');
   return `<div class="art-panel" style="background:
     radial-gradient(circle at 50% 118%, hsl(${h} 85% 58% / .85), transparent 62%),
     radial-gradient(circle at 18% 8%, hsl(${(h + 40) % 360} 80% 66% / .5), transparent 55%),
     linear-gradient(160deg, hsl(${h} 52% 30%), hsl(${(h + 24) % 360} 58% 15%))">
+    <svg class="art-scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      ${rays}
+      <path d="M0 100 L0 88 L14 88 L14 78 L26 78 L26 90 L40 90 L40 82 L54 82 L54 92 L68 92 L68 80 L82 80 L82 90 L100 90 L100 100Z" fill="rgba(10,5,2,.55)"/>
+      ${sparks}
+    </svg>
     ${glyphSVG(card.icon, h)}
   </div>`;
 }

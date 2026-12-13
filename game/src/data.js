@@ -6,7 +6,7 @@ const C = (id, name, cost, type, rarity, icon, hue, text, fx, up, text2) =>
   ({ id, name, cost, type, rarity, icon, hue, text, fx, up: up || {}, text2: text2 || text });
 
 // fx keys: dmg hits block draw energy burn fray exp might ward heal all exh self gold
-//          burnAll frayAll expAll blockPerBurn dmgPerBurn retain
+//          burnAll frayAll expAll blockPerBurn dmgPerBurn retain cleanse power amt
 export const CARDS = [
   // ---- starter deck ----
   C('quill-stab', 'Quill Stab', 1, 'Strike', 'starter', 'quill', 28,
@@ -129,6 +129,60 @@ export const CARDS = [
     'Gain <b>9</b> Block. Apply <b>1</b> Frayed to ALL enemies.',
     { block: 9, fray: 1, all: 1 }, { block: 13, fray: 1, all: 1 },
     'Gain <b>13</b> Block. Apply <b>1</b> Frayed to ALL enemies.'),
+
+  // ---- second shelf: retain, cleanse, ash & cinder orders ----
+  C('ember-lance', 'Ember Lance', 1, 'Strike', 'common', 'candle', 30,
+    'Deal <b>5</b> damage. +<b>2</b> per Burn on the target.',
+    { dmg: 5, dmgPerBurn: 2 }, { dmg: 7, dmgPerBurn: 3 },
+    'Deal <b>7</b> damage. +<b>3</b> per Burn on the target.'),
+  C('soot-veil', 'Soot Veil', 1, 'Marginalia', 'common', 'moon', 222,
+    'Gain <b>7</b> Block. <b>Retain</b> — stays in hand at end of turn.',
+    { block: 7, retain: 1 }, { block: 11, retain: 1 },
+    'Gain <b>11</b> Block. <b>Retain</b> — stays in hand at end of turn.'),
+  C('cinder-rain', 'Cinder Rain', 1, 'Strike', 'uncommon', 'wind', 16,
+    'Deal <b>3</b> damage to ALL enemies twice.',
+    { dmg: 3, hits: 2, all: 1 }, { dmg: 4, hits: 2, all: 1 },
+    'Deal <b>4</b> damage to ALL enemies twice.'),
+  C('redact', 'Redact', 1, 'Strike', 'uncommon', 'ink', 348,
+    'Deal <b>8</b> damage. Apply <b>2</b> Frayed.',
+    { dmg: 8, fray: 2 }, { dmg: 11, fray: 3 },
+    'Deal <b>11</b> damage. Apply <b>3</b> Frayed.'),
+  C('table-of-contents', 'Table of Contents', 1, 'Marginalia', 'uncommon', 'book', 196,
+    'Draw <b>3</b> cards. Gain <b>1</b> Energy. Exhaust.',
+    { draw: 3, energy: 1, exh: 1 }, { draw: 4, energy: 1, exh: 1 },
+    'Draw <b>4</b> cards. Gain <b>1</b> Energy. Exhaust.'),
+  C('wardens-ledger', "Warden's Ledger", 2, 'Marginalia', 'uncommon', 'shield', 158,
+    'Gain <b>10</b> Block. Gain <b>2</b> Ward.',
+    { block: 10, ward: 2 }, { block: 14, ward: 3 },
+    'Gain <b>14</b> Block. Gain <b>3</b> Ward.'),
+  C('second-wind-verse', 'Second-Wind Verse', 1, 'Marginalia', 'uncommon', 'heart', 96,
+    'Heal <b>5</b> HP. Draw <b>1</b> card. Exhaust.',
+    { heal: 5, draw: 1, exh: 1 }, { heal: 8, draw: 2, exh: 1 },
+    'Heal <b>8</b> HP. Draw <b>2</b> cards. Exhaust.'),
+  C('gilded-index', 'Gilded Index', 0, 'Marginalia', 'uncommon', 'coin', 48,
+    'Gain <b>8</b> gold. Draw <b>1</b> card. Exhaust.',
+    { gold: 8, draw: 1, exh: 1 }, { gold: 14, draw: 1, exh: 1 },
+    'Gain <b>14</b> gold. Draw <b>1</b> card. Exhaust.'),
+  C('purge-the-margin', 'Purge the Margin', 1, 'Marginalia', 'rare', 'sun', 54,
+    'Cleanse all debuffs. Gain <b>12</b> Block. Exhaust.',
+    { cleanse: 1, block: 12, exh: 1 }, { cleanse: 1, block: 18, draw: 1, exh: 1 },
+    'Cleanse all debuffs. Gain <b>18</b> Block. Draw <b>1</b>. Exhaust.'),
+  C('phoenix-quill', 'Phoenix Quill', 2, 'Strike', 'rare', 'feather', 8,
+    'Deal <b>14</b> damage. Heal <b>4</b> HP. <b>Retain</b>.',
+    { dmg: 14, heal: 4, retain: 1 }, { dmg: 19, heal: 6, retain: 1 },
+    'Deal <b>19</b> damage. Heal <b>6</b> HP. <b>Retain</b>.'),
+  C('closing-argument', 'Closing Argument', 2, 'Strike', 'rare', 'bell', 318,
+    'Deal <b>12</b> damage. Apply <b>3</b> Exposed. Exhaust.',
+    { dmg: 12, exp: 3, exh: 1 }, { dmg: 16, exp: 4, exh: 1 },
+    'Deal <b>16</b> damage. Apply <b>4</b> Exposed. Exhaust.'),
+  C('standing-order-ashes', 'Order: Bank the Ashes', 1, 'Standing Order', 'uncommon', 'moon', 210,
+    'At the start of your turn, gain <b>4</b> Block.',
+    { power: 'ashes', amt: 4 }, { power: 'ashes', amt: 6 },
+    'At the start of your turn, gain <b>6</b> Block.'),
+  C('standing-order-cinders', 'Order: Cinders Everywhere', 2, 'Standing Order', 'rare', 'flame', 2,
+    'At the start of your turn, apply <b>1</b> Burn to ALL enemies.',
+    { power: 'emberAll', amt: 1 }, { power: 'emberAll', amt: 2 },
+    'At the start of your turn, apply <b>2</b> Burn to ALL enemies.'),
 ];
 export const CARD_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));
 export const STARTER_DECK = [
@@ -161,6 +215,12 @@ export const ENEMIES = [
     moves: [M('attack', 'Ghost Script', { dmg: 9 }), M('hex', 'Strike Through', { exp: 2 }), M('attack', 'Triple Underline', { dmg: 4, hits: 3 })] },
   { id: 'smudge-brute', name: 'Smudge Brute', hp: 58, art: 'brute', hue: 200,
     moves: [M('attack', 'Ink Fist', { dmg: 13 }), M('buff', 'Thicken', { might: 3 }), M('attack', 'Blot Out', { dmg: 8, hits: 2 })] },
+  { id: 'glossary-wraith', name: 'Glossary Wraith', hp: 40, art: 'wraith', hue: 268,
+    moves: [M('hex', 'Define You Weakly', { exp: 1, fray: 1 }), M('attack', 'Cold Definition', { dmg: 9 }), M('buff', 'Cross-Reference', { might: 2 })] },
+  { id: 'paper-dragon', name: 'Paper Dragon', hp: 48, art: 'dragon', hue: 12,
+    moves: [M('attack', 'Wing Gust', { dmg: 7, hits: 2 }), M('burn', 'Origami Breath', { burn: 2 }), M('attack', 'Fold and Tear', { dmg: 13 })] },
+  { id: 'shelf-spider', name: 'Shelf Spider', hp: 34, art: 'spider', hue: 282,
+    moves: [M('attack', 'Bookmark Fang', { dmg: 6 }), M('hex', 'Web of Citations', { fray: 2 }), M('attack', 'Eight Quick Notes', { dmg: 5, hits: 2 })] },
 ];
 export const ELITES = [
   { id: 'catalog-titan', name: 'The Catalog Titan', hp: 96, art: 'titan', hue: 220, elite: true,
@@ -169,6 +229,9 @@ export const ELITES = [
   { id: 'the-annotator', name: 'The Annotator', hp: 88, art: 'annotator', hue: 340, elite: true,
     moves: [M('hex', 'See Page One', { exp: 2, fray: 1 }), M('attack', 'Red Pen Verdict', { dmg: 14 }),
             M('summon', 'Summon a Blot', {}), M('attack', 'Margin Barrage', { dmg: 6, hits: 3 })] },
+  { id: 'head-librarian', name: 'The Head Librarian', hp: 92, art: 'nun', hue: 276, elite: true,
+    moves: [M('summon', 'Summon a Blot', {}), M('hex', 'Overdue Notice', { exp: 2 }),
+            M('attack', 'Fine, Paid in Blood', { dmg: 12 }), M('defend', 'Quiet, Please', { block: 16 })] },
 ];
 export const BOSS = {
   id: 'final-redaction', name: 'The Final Redaction', hp: 165, art: 'redaction', hue: 355, boss: true,
@@ -194,6 +257,12 @@ export const RELICS = [
   R('phoenix-bookmark', 'Phoenix Bookmark', '🔖', 'Once per run, survive death at 15 HP.'),
   R('inkwell-charm', 'Inkwell Charm', '🫙', 'Whenever you Exhaust a card, draw 1 card.'),
   R('stone-lectern', 'Stone Lectern', '🗿', 'Rest sites heal 15 extra HP.'),
+  R('soot-censer', 'Soot Censer', '🏺', 'Start each combat: apply 1 Burn to ALL enemies.'),
+  R('margin-compass', 'Margin Compass', '🧭', 'Heal 3 HP whenever you enter a rest, shop or event room.'),
+  R('quill-knife', 'Quill-Knife', '🔪', 'The first Strike you play each turn deals +4 damage.'),
+  R('ashen-pocketwatch', 'Ashen Pocketwatch', '🕰️', 'Draw 1 extra card whenever your discard pile reshuffles.'),
+  R('golden-bookend', 'Golden Bookend', '📚', 'Gain 15 extra gold after felling an elite.'),
+  R('candle-of-vigil', 'Candle of Vigil', '🕯️', '+12 max HP, and heal 12 HP when you claim it.'),
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
@@ -233,6 +302,27 @@ export const EVENTS = [
       { label: 'Knock politely', desc: 'Heal 14 HP. Someone slides tea under the door.', fx: { heal: 14 } },
       { label: 'Erase the door', desc: 'Gain 50 gold. The pencil shavings are legal tender here.', fx: { gold: 50 } },
     ] },
+  { id: 'catalog-of-fates', title: 'The Catalog of Fates', art: 'scribe',
+    body: 'Every drawer is labeled with a name. One drawer is labeled with yours, and it is rattling — politely, but insistently, like it wants to be opened before the fire gets here.',
+    choices: [
+      { label: 'Open your drawer', desc: 'Gain +8 max HP. Inside is a slightly larger you.', fx: { maxHp: 8 } },
+      { label: 'Open a stranger\'s drawer', desc: 'Gain 65 gold and a strong sense of guilt.', fx: { gold: 65 } },
+      { label: 'File yourself under "later"', desc: 'Upgrade a random card. Procrastination, annotated.', fx: { upgradeRandom: 1 } },
+    ] },
+  { id: 'sleeping-dragon', title: 'The Sleeping Paper Dragon', art: 'dragon',
+    body: 'It is folded from a thousand overdue notices and it is snoring smoke rings. Its hoard is not gold — it is every book anyone ever meant to return.',
+    choices: [
+      { label: 'Steal a book from the hoard', desc: 'Add a random rare card. Lose 7 HP to a paper cut of legend.', fx: { rareCard: 1, hp: -7 } },
+      { label: 'Warm your hands at its snore', desc: 'Heal 18 HP. Toasty. Slightly singed.', fx: { heal: 18 } },
+      { label: 'Leave a bookmark as tribute', desc: 'Gain a random relic. It nods in its sleep.', fx: { relic: 1 } },
+    ] },
+  { id: 'errata-slip', title: 'The Errata Slip', art: 'wraith',
+    body: 'A loose slip flutters down: "CORRECTION: the archivist was never here. The archivist was, in fact, a metaphor." Your reflection looks unconvinced.',
+    choices: [
+      { label: 'Accept the correction', desc: 'Remove a random card from your deck. It was a metaphor too.', fx: { removeRandom: 1 } },
+      { label: 'Correct the correction', desc: 'Gain +6 max HP and heal 6. You exist, harder.', fx: { maxHp: 6, heal: 6 } },
+      { label: 'Pocket the slip', desc: 'Gain 45 gold. Collectors pay well for existential crises.', fx: { gold: 45 } },
+    ] },
 ];
 
 export const NODE_META = {
@@ -241,5 +331,5 @@ export const NODE_META = {
   rest: { icon: '🕯️', label: 'Rest' },
   shop: { icon: '🪙', label: 'Shop' },
   event: { icon: '❓', label: 'Event' },
-  boss: { icon: '⬛', label: 'Boss' },
+  boss: { icon: '☠️', label: 'Boss' },
 };
